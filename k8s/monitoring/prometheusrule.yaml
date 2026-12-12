@@ -1,0 +1,70 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ruscan
+  namespace: ruscan
+  labels:
+    app: ruscan
+spec:
+  groups:
+    - name: ruscan.api
+      rules:
+        - alert: RuscanApiHigh5xxRatio
+          expr: |
+            sum(rate(http_requests_total{namespace="ruscan", job="api", status=~"5.."}[10m]))
+              / sum(rate(http_requests_total{namespace="ruscan", job="api"}[10m])) > 0.05
+            and
+            sum(rate(http_requests_total{namespace="ruscan", job="api"}[10m])) > 0.1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ruscan API: понад 5% відповідей з помилкою 5xx"
+            description: "Частка відповідей 5xx в API за 10 хвилин: {{ $value | humanizePercentage }}."
+        - alert: RuscanApiHighLatency
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace="ruscan", job="api"}[5m]))) > 2
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ruscan API: p95 затримки понад 2 с"
+            description: "p95 затримки HTTP-запитів до API: {{ $value | humanizeDuration }} протягом 15 хвилин."
+    - name: ruscan.spotify
+      rules:
+        - alert: RuscanSpotifyErrorsElevated
+          expr: |
+            sum(rate(errors_total{namespace="ruscan", component="spotify-gateway"}[10m]))
+              / sum(rate(spotify_api_duration_seconds_count{namespace="ruscan", job="spotify-gateway"}[10m])) > 0.1
+            and
+            sum(rate(spotify_api_duration_seconds_count{namespace="ruscan", job="spotify-gateway"}[10m])) > 0.05
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ruscan: багато помилок при зверненні до Spotify API"
+            description: "Помилок spotify-gateway на один запит до Spotify за 10 хвилин: {{ $value | humanizePercentage }}. Серед них можуть бути 429 (ліміт запитів)."
+    - name: ruscan.rabbitmq
+      rules:
+        - alert: RuscanQueueNoConsumers
+          expr: |
+            rabbitmq_queue_messages{queue=~"spotify|scanner"} > 0
+            and
+            rabbitmq_queue_consumers{queue=~"spotify|scanner"} == 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "ruscan: черга {{ $labels.queue }} без споживачів"
+            description: "У черзі {{ $labels.queue }} є {{ $value }} повідомлень, але жодного споживача вже 10 хвилин."
+        - alert: RuscanQueueGrowing
+          expr: |
+            deriv(rabbitmq_queue_messages{queue=~"spotify|scanner"}[30m]) > 0
+            and
+            rabbitmq_queue_messages{queue=~"spotify|scanner"} > 10
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ruscan: черга {{ $labels.queue }} стабільно росте"
+            description: "Глибина черги {{ $labels.queue }} росте вже 30 хвилин, у черзі понад 10 повідомлень."
