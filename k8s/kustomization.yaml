@@ -19,6 +19,8 @@ resources:
 - redis/service.yaml
 - postgres/statefulset.yaml
 - postgres/service.yaml
+- monitoring/dashboard.yaml
+- monitoring/prometheusrule.yaml
 - ingress.yaml
 - secrets.enc.yaml
 
