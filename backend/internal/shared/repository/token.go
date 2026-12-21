@@ -84,3 +84,29 @@ func (r *TokenRepo) DeleteRefreshTokenHash(ctx context.Context, userID int) erro
 	}
 	return nil
 }
+
+func (r *TokenRepo) GetLoginFailures(ctx context.Context, email string) (int, error) {
+	failures, err := r.redis.Get(ctx, "login_fail:"+email).Int()
+	if err == redis.Nil {
+		return 0, nil
+	}
+	return failures, err
+}
+
+func (r *TokenRepo) IncrementLoginFailures(ctx context.Context, email string, ttl time.Duration) error {
+	key := "login_fail:" + email
+	newValue, err := r.redis.Incr(ctx, key).Result()
+	if err != nil {
+		return err
+	}
+	if newValue == 1 {
+		if err := r.redis.Expire(ctx, key, ttl).Err(); err != nil {
+			return domain.ErrDatabaseFailure
+		}
+	}
+	return nil
+}
+
+func (r *TokenRepo) ResetLoginFailures(ctx context.Context, email string) error {
+	return r.redis.Del(ctx, "login_fail:"+email).Err()
+}

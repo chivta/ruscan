@@ -7,6 +7,8 @@ const (
 	RateLimitWindowSeconds     = 60
 	AuthRateLimitRequestLimit  = 10
 	AuthRateLimitWindowSeconds = 60
+	LoginMaxFailedAttempts     = 5
+	LoginLockoutWindow         = 15 * time.Minute
 )
 
 const (
