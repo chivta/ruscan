@@ -3,6 +3,7 @@ package middlewares
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -37,6 +38,24 @@ func (m *AuthMiddleware) RequireAdminRole() gin.HandlerFunc {
 		}
 
 		if assignedRole != domain.RoleAdmin {
+			handlers.RespondWithError(c, domain.ErrForbidden)
+			c.Abort()
+			return
+		}
+
+		userID, err := strconv.Atoi(c.GetString(domain.UserIDKey))
+		if err != nil {
+			handlers.RespondWithError(c, err)
+			c.Abort()
+			return
+		}
+		isAdmin, err := m.authService.IsAdmin(c.Request.Context(), userID)
+		if err != nil {
+			handlers.RespondWithError(c, err)
+			c.Abort()
+			return
+		}
+		if !isAdmin {
 			handlers.RespondWithError(c, domain.ErrForbidden)
 			c.Abort()
 			return

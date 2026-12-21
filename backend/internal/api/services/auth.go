@@ -189,6 +189,14 @@ func (s *AuthService) CreateAnonymousSession(ctx context.Context) (*AnonymousSes
 	}, nil
 }
 
+func (s *AuthService) IsAdmin(ctx context.Context, userID int) (bool, error) {
+	user, err := s.userRepo.GetUserByID(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	return user.Role == domain.RoleAdmin, nil
+}
+
 func (s *AuthService) IncrementAnonQuota(ctx context.Context, anonID, path string) (int, error) {
 	return s.tokenRepo.IncrementAnonRequestCounter(ctx, anonID, path, time.Duration(domain.AnonSessionDuration)*time.Second)
 }
