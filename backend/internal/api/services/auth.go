@@ -25,6 +25,9 @@ type (
 		GetRefreshTokenByUserID(ctx context.Context, userID int) (string, time.Time, error)
 		DeleteRefreshTokenHash(ctx context.Context, userID int) error
 		IncrementAnonRequestCounter(ctx context.Context, anonID, path string, expiration time.Duration) (int, error)
+		GetLoginFailures(ctx context.Context, email string) (int, error)
+		IncrementLoginFailures(ctx context.Context, email string, ttl time.Duration) error
+		ResetLoginFailures(ctx context.Context, email string) error
 	}
 	userRepo interface {
 		GetUserByEmail(ctx context.Context, email string) (*domain.User, error)
@@ -70,6 +73,14 @@ type AnonymousSession struct {
 const dummyPasswordHash = "$2a$10$NuQ8smWMNLac5/RrHp9sDe80IQof13I9fRnt04kT/J21o1Nf/NwGG"
 
 func (s *AuthService) Login(ctx context.Context, loginDTO domain.LoginDTO) (*Session, error) {
+	failures, err := s.tokenRepo.GetLoginFailures(ctx, loginDTO.Email)
+	if err != nil {
+		return nil, err
+	}
+	if failures >= domain.LoginMaxFailedAttempts {
+		return nil, domain.ErrTooManyLoginAttempts
+	}
+
 	user, err := s.userRepo.GetUserByEmail(ctx, loginDTO.Email)
 	if err != nil && !errors.Is(err, domain.ErrUnauthorized) {
 		return nil, err
@@ -80,7 +91,13 @@ func (s *AuthService) Login(ctx context.Context, loginDTO domain.LoginDTO) (*Ses
 		passwordHash = user.PasswordHash
 	}
 	if err := comparePasswordHashWithSalt(passwordHash, loginDTO.Password); err != nil || user == nil {
+		if err := s.tokenRepo.IncrementLoginFailures(ctx, loginDTO.Email, domain.LoginLockoutWindow); err != nil {
+			return nil, err
+		}
 		return nil, domain.ErrInvalidCredentials
+	}
+	if err := s.tokenRepo.ResetLoginFailures(ctx, loginDTO.Email); err != nil {
+		return nil, err
 	}
 
 	session, err := s.createSession(ctx, user)

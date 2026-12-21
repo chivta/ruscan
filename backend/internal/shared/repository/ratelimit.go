@@ -14,22 +14,16 @@ func NewRatelimitRepo(redis *redis.Client) *RatelimitRepo {
 type RatelimitRepo struct {
 	redis *redis.Client
 
-	rateLimitScriptSHA string
+	script *redis.Script
 }
 
 func (r *RatelimitRepo) LoadRateLimitScript(ctx context.Context, scriptContent string) error {
-	script := redis.NewScript(scriptContent)
-	sha, err := script.Load(ctx, r.redis).Result()
-	if err != nil {
-		return err
-	}
-
-	r.rateLimitScriptSHA = sha
-	return nil
+	r.script = redis.NewScript(scriptContent)
+	return r.script.Load(ctx, r.redis).Err()
 }
 
 func (r *RatelimitRepo) Allow(ctx context.Context, key string, limit int, windowSeconds int) (bool, error) {
-	result, err := r.redis.EvalSha(ctx, r.rateLimitScriptSHA, []string{key}, limit, windowSeconds).Result()
+	result, err := r.script.Run(ctx, r.redis, []string{key}, limit, windowSeconds).Result()
 	if err != nil {
 		return false, err
 	}

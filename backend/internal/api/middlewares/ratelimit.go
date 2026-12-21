@@ -4,7 +4,10 @@ import (
 	"context"
 
 	"github.com/gin-gonic/gin"
+	"github.com/rs/zerolog/log"
 
+	"github.com/chivta/ruscan/internal/api/handlers"
+	"github.com/chivta/ruscan/internal/shared/domain"
 	"github.com/chivta/ruscan/internal/shared/repository"
 )
 
@@ -23,7 +26,8 @@ type RateLimitMiddleware struct {
 }
 
 const (
-	RateLimitContextKey = "ratelimit:"
+	RateLimitContextKey     = "ratelimit:"
+	AuthRateLimitContextKey = "ratelimit:auth:"
 )
 
 func (rl *RateLimitMiddleware) LimitRequests(limit int, windowSeconds int) gin.HandlerFunc {
@@ -37,6 +41,24 @@ func (rl *RateLimitMiddleware) LimitRequests(limit int, windowSeconds int) gin.H
 		}
 		if !allowed {
 			c.AbortWithStatusJSON(429, gin.H{"error": "Too many requests"})
+			return
+		}
+		c.Next()
+	}
+}
+
+func (rl *RateLimitMiddleware) LimitAuthRequests(limit int, windowSeconds int) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		allowed, err := rl.ratelimitRepo.Allow(c.Request.Context(), AuthRateLimitContextKey+c.ClientIP(), limit, windowSeconds)
+		if err != nil {
+			log.Error().Err(err).Msg("auth rate limiter unavailable")
+			handlers.RespondWithError(c, domain.ErrServiceUnavailable)
+			c.Abort()
+			return
+		}
+		if !allowed {
+			handlers.RespondWithError(c, domain.ErrTooManyRequests)
+			c.Abort()
 			return
 		}
 		c.Next()
