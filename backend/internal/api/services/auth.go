@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -65,13 +66,20 @@ type AnonymousSession struct {
 	Role   domain.Role
 }
 
+// compared against for unknown emails so the response time matches a wrong password
+const dummyPasswordHash = "$2a$10$NuQ8smWMNLac5/RrHp9sDe80IQof13I9fRnt04kT/J21o1Nf/NwGG"
+
 func (s *AuthService) Login(ctx context.Context, loginDTO domain.LoginDTO) (*Session, error) {
 	user, err := s.userRepo.GetUserByEmail(ctx, loginDTO.Email)
-	if err != nil {
+	if err != nil && !errors.Is(err, domain.ErrUnauthorized) {
 		return nil, err
 	}
 
-	if err := comparePasswordHashWithSalt(user.PasswordHash, loginDTO.Password); err != nil {
+	passwordHash := dummyPasswordHash
+	if user != nil {
+		passwordHash = user.PasswordHash
+	}
+	if err := comparePasswordHashWithSalt(passwordHash, loginDTO.Password); err != nil || user == nil {
 		return nil, domain.ErrInvalidCredentials
 	}
 
