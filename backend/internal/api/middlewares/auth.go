@@ -188,6 +188,20 @@ func (m *AuthMiddleware) RequireAnonQuota(path string, limit int) gin.HandlerFun
 			return
 		}
 
+		ipCount, err := m.authService.IncrementAnonQuota(c.Request.Context(), "ip:"+c.ClientIP(), path)
+		if err != nil {
+			log.Error().Err(err).Msg("Failed to increment anon IP quota")
+			handlers.RespondWithError(c, domain.ErrInternal)
+			c.Abort()
+			return
+		}
+
+		if ipCount > domain.AnonIPRequestLimit {
+			handlers.RespondWithError(c, domain.ErrQuotaExceeded)
+			c.Abort()
+			return
+		}
+
 		c.Next()
 	}
 }

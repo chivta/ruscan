@@ -21,6 +21,7 @@ const (
 	AnonSessionDuration  = 60 * 60 * 24 // 24 hours
 	AnonSessionCookieAge = 60 * 60 * 24 // 24 hours
 	AnonRequestLimit     = 5
+	AnonIPRequestLimit   = 20
 )
 
 const (
