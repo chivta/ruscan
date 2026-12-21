@@ -68,8 +68,9 @@ func runApp() int {
 	api.Use(c.rateLimitMiddleware.LimitRequests(domain.RateLimitRequestLimit, domain.RateLimitWindowSeconds))
 	{
 		api.GET("/me", c.authHandler.Me)
-		api.POST("/auth/signup", c.authHandler.Signup)
-		api.POST("/auth/login", c.authHandler.Login)
+		authLimit := c.rateLimitMiddleware.LimitAuthRequests(domain.AuthRateLimitRequestLimit, domain.AuthRateLimitWindowSeconds)
+		api.POST("/auth/signup", authLimit, c.authHandler.Signup)
+		api.POST("/auth/login", authLimit, c.authHandler.Login)
 
 		anonQuota := c.authMiddleware.RequireAnonQuota("/scan", domain.AnonRequestLimit)
 		scanEndpoints := api.Group("/scan/:provider")

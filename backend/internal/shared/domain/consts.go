@@ -3,8 +3,10 @@ package domain
 import "time"
 
 const (
-	RateLimitRequestLimit  = 50
-	RateLimitWindowSeconds = 60
+	RateLimitRequestLimit      = 50
+	RateLimitWindowSeconds     = 60
+	AuthRateLimitRequestLimit  = 10
+	AuthRateLimitWindowSeconds = 60
 )
 
 const (

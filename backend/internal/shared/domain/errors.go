@@ -23,4 +23,5 @@ var (
 	ErrInvalidCredentials   = &AppError{401, "INVALID_CREDENTIALS"}
 	ErrArtistExists         = &AppError{409, "ARTIST_EXISTS"}
 	ErrSuggestionNotPending = &AppError{400, "SUGGESTION_NOT_PENDING"}
+	ErrServiceUnavailable   = &AppError{503, "SERVICE_UNAVAILABLE"}
 )
